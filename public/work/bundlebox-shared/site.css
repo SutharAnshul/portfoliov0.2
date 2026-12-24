@@ -4809,22 +4809,11 @@ html:has(.d-reveal) {
 /* The page starts at the head, not a screen's worth of air below the mark. */
 .shell:has(.d-reveal) > .site-page { padding-top: calc(var(--mark-top) + 64px + 40px); }
 
-/* "Together" means one picture: the column is as wide as lets the head and both rows, bars
-   and captions included, fit in one viewport. A row is (what is left) / 2; its page is that
-   less the chrome, at 16:10. Head, grid and end share the column, so the type keeps its left
-   edge on the windows'. On a short screen it stops shrinking at 640px and simply scrolls. */
+/* The column takes the page's width, sides aside. Head, grid and end share it, so the type
+   keeps its left edge on the windows'. It stops where the recordings would start to soften. */
 @media (min-width: 768px) {
   .d-reveal {
-    max-width: min(
-      100%,
-      max(
-        640px,
-        calc(
-          ((100svh - var(--rv-top) - var(--rv-head) - var(--rv-foot) - var(--rv-gap-y)) / 2 - var(--rv-chrome)) * 1.6 * 2 +
-            var(--rv-gap-x)
-        )
-      )
-    );
+    max-width: min(100%, 1760px);
     margin-inline: auto;
   }
 }

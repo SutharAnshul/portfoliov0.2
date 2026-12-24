@@ -31,7 +31,7 @@ grid.innerHTML = MOMENTS.map((m, i) => {
   const n = pad2(i + 1)
   return `<li class="sx-tile" id="m-${esc(m.id)}" data-i="${i}" data-enter="wait">
   <div class="sx-card"><button class="sx-hit" type="button" aria-expanded="false" aria-controls="${esc(m.id)}-panel" aria-label="${n}, ${esc(m.title)}. Open">
-    <span class="rv-frame">${BAR}<span class="sx-view"><img src="/work/bundlebox-consumer-app/media/${esc(m.id)}-t.jpg" alt="" width="${m.w}" height="${m.h}" decoding="async" loading="${i < 9 ? 'eager' : 'lazy'}" draggable="false"></span></span>
+    <span class="rv-frame">${BAR}<span class="sx-view"><img src="/work/bundlebox-consumer-app/media/${esc(m.id)}-t.jpg" srcset="/work/bundlebox-consumer-app/media/${esc(m.id)}-t.jpg 360w, /work/bundlebox-consumer-app/media/${esc(m.id)}.jpg 720w" sizes="(min-width: 768px) 20vw, 30vw" alt="" width="${m.w}" height="${m.h}" decoding="async" loading="${i < 9 ? 'eager' : 'lazy'}" draggable="false"></span></span>
     <span class="rv-cap" aria-hidden="true"><span class="sx-cap-n">${n}</span><span class="sx-cap-t">${esc(m.title)}</span></span>
   </button></div>
   <div class="sx-open" aria-hidden="true"></div>
@@ -97,10 +97,15 @@ function measure() {
   const top = clamp(16, (veil ? veil.getBoundingClientRect().bottom : 0) + 16, 170)
   const bottom = vh < 700 ? 14 : 24
   const room = vh - top - bottom
-  /* two rows of windows, their captions and the gap between them stand in the viewport */
+  /* on a phone, two rows of windows, their captions and the gap between them stand in the viewport */
   const byHeight = ((room - gy) / 2 - bar - cap) * AR
-  const gxMin = !wide ? 16 : spread ? 40 : clamp(24, vw * 0.02, 36)
-  const pw = Math.floor(clamp(wide ? 104 : 92, byHeight, (avail - (cols - 1) * gxMin) / cols))
+  const gxMin = !wide ? 16 : spread ? 40 : clamp(24, vw * 0.03, 60)
+  /* the width leads: the windows fill most of the page, and stop only where one of them, bar
+     and caption included, would no longer fit in the viewport */
+  const across = (Math.min(avail, 1760) * 0.9 - (cols - 1) * gxMin) / cols
+  const pw = wide
+    ? Math.floor(Math.max(104, Math.min(across, (room - bar - cap) * AR)))
+    : Math.floor(clamp(92, byHeight, (avail - (cols - 1) * gxMin) / cols))
   /* the column: as wide as the Website's (its windows share this page's measure), the three
      windows set across it with the outer two on its edges; on a phone the pair sits together */
   let gw, gx
@@ -229,17 +234,16 @@ function sizeOpen(t) {
     return
   }
   if (L.cols > 2) {
-    /* two columns' worth of screen, two rows tall; the words take the rest of the measure, and
+    /* as tall as the viewport has room for, and never smaller than it was closed; the words take the rest of the measure, and
        where that is too narrow to read they reach out past the column's edge into the page */
     const WORDS = 260
-    const areaH = Math.min(2 * L.row + L.gy, L.room)
-    let ow = Math.floor((areaH - L.bar) * AR)
+    let ow = Math.floor(Math.max((L.room - L.bar) * AR, L.pw * 1.1))
     const spill = Math.min(L.outside, Math.max(0, ow + L.og + WORDS - L.gw))
     ow = Math.floor(Math.min(ow, L.gw + spill - L.og - WORDS))
     t.style.setProperty('--ow', `${ow}px`)
     t.style.setProperty('--oh', `${Math.ceil(L.bar + ow / AR)}px`)
     t.style.setProperty('--spill', `${Math.floor(spill)}px`)
-    t.style.setProperty('--span-r', 2)
+    t.style.setProperty('--span-r', 1)
   } else {
     /* on a phone the screen leaves room under it for the way out and the name */
     const ow = Math.floor(Math.min(L.gw, (L.room - L.bar - 96) * AR))
@@ -329,6 +333,7 @@ function setOpen(i, { animate = true, focus = true } = {}) {
 
   const after = () => {
     if (next) play(next)
+    queueAuto()
     /* a hidden element cannot hold focus, so it is placed again once the panel is shown */
     if (focus && document.activeElement === document.body) {
       if (next) $('.sx-name', next).focus({ preventScroll: true })
@@ -430,6 +435,53 @@ addEventListener('keydown', (e) => {
   else if (e.key === 'ArrowRight') { e.preventDefault(); setOpen((open + 1) % N) }
   else if (e.key === 'ArrowLeft') { e.preventDefault(); setOpen((open - 1 + N) % N) }
 })
+/* ── a touch screen has nothing to point with: the windows in view play by themselves ──
+   Four at most, the ones nearest the middle of the screen, because a phone has only so many
+   video decoders. One that has scrolled away gives its decoder back. While a screen is open it
+   plays alone. */
+const AT_ONCE = 4
+const inSight = new Set()
+const playing = new Set()
+let aq = 0
+function autoplay() {
+  aq = 0
+  if (fine.matches || reduced()) return
+  const mid = innerHeight / 2
+  const off = (t) => { const r = $('.sx-view', t).getBoundingClientRect(); return Math.abs(r.top + r.height / 2 - mid) }
+  const want = new Set(open >= 0 || document.hidden ? [] : [...inSight].sort((a, b) => off(a) - off(b) || a.dataset.i - b.dataset.i).slice(0, AT_ONCE))
+  for (const t of playing) if (!want.has(t) && +t.dataset.i !== open) { pause(t); playing.delete(t) }
+  for (const t of want) { playing.add(t); if ($('video', t)?.paused !== false) play(t) }
+  if (open >= 0 && !running && !document.hidden) play(tiles[open])
+}
+const queueAuto = () => { if (!aq) aq = requestAnimationFrame(autoplay) }
+function unload(t) {
+  const v = $('video', t)
+  if (!v || t.classList.contains('is-open')) return
+  v.pause()
+  v.removeAttribute('src')
+  v.load()
+  v.remove()
+  $('.sx-view', t).removeAttribute('data-playing')
+}
+if (!fine.matches) {
+  const sight = new IntersectionObserver((es) => {
+    for (const e of es) {
+      const t = e.target.closest('.sx-tile')
+      if (e.intersectionRatio >= 0.5) inSight.add(t)
+      else inSight.delete(t)
+    }
+    queueAuto()
+  }, { threshold: [0, 0.5] })
+  const far = new IntersectionObserver((es) => {
+    for (const e of es) if (!e.isIntersecting) unload(e.target.closest('.sx-tile'))
+  }, { rootMargin: '60% 0px' })
+  for (const t of tiles) { const v = $('.sx-view', t); sight.observe(v); far.observe(v) }
+  addEventListener('scroll', queueAuto, { passive: true })
+  document.addEventListener('visibilitychange', queueAuto)
+  /* a phone saving its battery refuses to start a video until the page has been touched */
+  addEventListener('touchend', queueAuto, { passive: true })
+}
+
 /* pointing at a closed tile plays it */
 grid.addEventListener('pointerover', (e) => {
   if (!fine.matches) return

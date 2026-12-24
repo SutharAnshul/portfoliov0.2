@@ -32,7 +32,8 @@
   display: grid;
   grid-template-columns: repeat(var(--cols, 3), var(--pw, 160px));
   justify-content: space-between;
-  grid-auto-rows: var(--row, 360px);
+  /* an open screen is taller than a row, and the row it takes grows to hold it */
+  grid-auto-rows: minmax(var(--row, 360px), auto);
   grid-auto-flow: row dense;
   gap: var(--gy, 40px) var(--gx, 32px);
 }
@@ -222,6 +223,7 @@
   font-family: var(--family-read);
   font-size: 15px;
   line-height: 1.5;
+  max-width: 46ch;
   color: var(--sx-ink-2);
   text-wrap: pretty;
 }

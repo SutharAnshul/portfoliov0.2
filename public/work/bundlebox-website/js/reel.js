@@ -14,9 +14,11 @@ export function createReel(root, opts) {
     const phoneQ = window.matchMedia(PHONE);
     const rvfc = 'requestVideoFrameCallback' in HTMLVideoElement.prototype;
     const still = opts.still;
-    /* Android's decoders stutter on every seek and every change of rate, so there a window
-       that is far out jumps once instead of gliding, and a small lead or lag is let be. */
-    const android = document.documentElement.classList.contains('android');
+    /* On a touch screen each window simply plays while it is in view. A phone often fetches
+       nothing past the header until play() is called, so waiting for it to be ready can wait for
+       ever; and its decoder stutters on every seek and change of rate, so nothing there is held
+       to the shared clock, which one window at a time gives no way to see. */
+    const touch = !window.matchMedia('(hover: hover) and (pointer: fine)').matches;
     const pick = (w, i) => source(PAGES[i].key, phoneQ.matches, w.view.clientWidth * Math.min(2, window.devicePixelRatio || 1));
     /* The pointer's hint ("Scroll · Open") is said once a session, then it is just "Open". */
     let told = false;
@@ -137,24 +139,17 @@ export function createReel(root, opts) {
     }
     /** Keep a playing window on the clock: ease playbackRate for small drift; glide back if far. */
     function drift(w, M) {
+        if (touch)
+            return;
         const v = w.video;
         const d = wrap(M - v.currentTime);
         if (Math.abs(d) >= 1.5) {
             // knocked far out of step (a stalled decoder, a slow tab): glide back
-            if (android) {
-                if (!v.seeking && now() - (w.jumped || -1e9) > 1000) {
-                    w.jumped = now();
-                    rejoin(w);
-                }
-                return;
-            }
             w.rate = 1;
             v.playbackRate = 1;
             startJoin(w, v.currentTime);
             return;
         }
-        if (android)
-            return;
         const rate = Math.abs(d) < 1.2 / FPS ? 1 : clamp(1 + 0.35 * d, 0.85, 1.25);
         if (Math.abs(rate - w.rate) > 0.01) {
             w.rate = rate;
@@ -190,7 +185,7 @@ export function createReel(root, opts) {
         if (!vis.length)
             return;
         waitSince || (waitSince = now());
-        const ok = vis.every((w) => w.video.readyState >= 3);
+        const ok = touch || vis.every((w) => w.video.readyState >= 3);
         if (!ok && now() - waitSince < 2500)
             return;
         started = true;
@@ -199,7 +194,7 @@ export function createReel(root, opts) {
         for (const w of vis) {
             if (w.mode !== 'clock')
                 continue;
-            if (w.video.readyState >= 3) {
+            if (!touch && w.video.readyState >= 3) {
                 w.video.currentTime = 0;
                 play(w);
             }
@@ -211,6 +206,10 @@ export function createReel(root, opts) {
     /** Put a window on the clock: now if it can play, else as soon as it can (on its poster
      *  until then, so the late one never shows a catch-up). */
     function sync(w) {
+        if (touch) {
+            play(w);
+            return;
+        }
         if (w.video.readyState >= 3) {
             w.waiting = false;
             rejoin(w);
@@ -421,6 +420,13 @@ export function createReel(root, opts) {
             kick();
         }
     }, { passive: true });
+    /* A phone saving its battery refuses to start a video until the page has been touched. */
+    if (touch)
+        on(window, 'touchend', () => {
+            for (const w of wins)
+                if (started && w.seen && w.mode === 'clock' && w.video.paused)
+                    play(w);
+        }, { passive: true });
     on(phoneQ, 'change', swap);
     /* A background tab keeps nothing decoding; on return, everyone is put back on the clock. */
     on(document, 'visibilitychange', () => {
