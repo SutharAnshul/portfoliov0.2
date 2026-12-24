@@ -14,6 +14,9 @@ export function createReel(root, opts) {
     const phoneQ = window.matchMedia(PHONE);
     const rvfc = 'requestVideoFrameCallback' in HTMLVideoElement.prototype;
     const still = opts.still;
+    /* Android's decoders stutter on every seek and every change of rate, so there a window
+       that is far out jumps once instead of gliding, and a small lead or lag is let be. */
+    const android = document.documentElement.classList.contains('android');
     const pick = (w, i) => source(PAGES[i].key, phoneQ.matches, w.view.clientWidth * Math.min(2, window.devicePixelRatio || 1));
     /* The pointer's hint ("Scroll · Open") is said once a session, then it is just "Open". */
     let told = false;
@@ -138,11 +141,20 @@ export function createReel(root, opts) {
         const d = wrap(M - v.currentTime);
         if (Math.abs(d) >= 1.5) {
             // knocked far out of step (a stalled decoder, a slow tab): glide back
+            if (android) {
+                if (!v.seeking && now() - (w.jumped || -1e9) > 1000) {
+                    w.jumped = now();
+                    rejoin(w);
+                }
+                return;
+            }
             w.rate = 1;
             v.playbackRate = 1;
             startJoin(w, v.currentTime);
             return;
         }
+        if (android)
+            return;
         const rate = Math.abs(d) < 1.2 / FPS ? 1 : clamp(1 + 0.35 * d, 0.85, 1.25);
         if (Math.abs(rate - w.rate) > 0.01) {
             w.rate = rate;

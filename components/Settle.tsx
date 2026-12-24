@@ -78,12 +78,15 @@ export function Settle({
   const [sign, setSign] = useState(1)
   /** True when this mount is the result of a page transition, not a cold load. */
   const [arrival, setArrival] = useState(false)
+  /** No focus pull on Android: a filter over a running canvas is redrawn with it. */
+  const [sharp, setSharp] = useState(false)
 
   useEffect(() => {
     installMaterial()
     const navDir = document.documentElement.dataset.navDir
     setSign(navDir === 'up' ? -1 : 1)
     setArrival(!!navDir && boot)
+    setSharp(document.documentElement.classList.contains('android'))
     const el = ref.current
     if (!el) return
 
@@ -167,17 +170,17 @@ export function Settle({
       ...vars,
       ...outerStyle,
       transform: `translate3d(0, ${TRAVEL[mass] * sign * (arrival ? NAV_TRAVEL : 1)}px, 0)`,
-      filter: `blur(${BLUR[mass] * (arrival ? NAV_BLUR : 1)}px)`,
+      filter: sharp ? 'none' : `blur(${BLUR[mass] * (arrival ? NAV_BLUR : 1)}px)`,
       opacity: 0,
       transition: 'none',
-      willChange: 'transform, filter, opacity',
+      willChange: sharp ? 'transform, opacity' : 'transform, filter, opacity',
     }
   } else if (state === 'settled') {
     style = {
       ...vars,
       ...outerStyle,
       transform: 'none',
-      filter: 'blur(0px)',
+      filter: sharp ? 'none' : 'blur(0px)',
       opacity: 1,
       transition: `transform ${dur} ${ease} ${delay}ms, filter ${dur} ${ease} ${delay}ms, opacity 280ms linear ${delay}ms`,
     }

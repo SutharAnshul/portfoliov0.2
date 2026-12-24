@@ -73,10 +73,17 @@ document.documentElement.setAttribute('data-layout', layout)
 let L = { cols: 3, colW: 200, pw: 140, row: 360, gx: 32, gy: 40, bar: 28, cap: 30, top: 120, bottom: 24 }
 const main = $('.sx')
 const clamp = (a, v, b) => Math.max(a, Math.min(b, v))
+/* The height the sizes are worked out from. On a phone that is the window with the browser's
+   bars showing, whether or not they are: they slide away as the page scrolls, and following
+   them resized every window on the page under the reader's thumb. */
+const ruler = document.createElement('div')
+ruler.style.cssText = 'position:fixed;top:0;width:0;height:100svh;visibility:hidden;pointer-events:none'
+document.body.append(ruler)
+const viewH = () => (matchMedia('(pointer: coarse)').matches && ruler.offsetHeight) || innerHeight
 function measure() {
   const pe = main.parentElement, ps = getComputedStyle(pe)
   const avail = pe.clientWidth - parseFloat(ps.paddingLeft) - parseFloat(ps.paddingRight)
-  const vw = innerWidth, vh = innerHeight
+  const vw = innerWidth, vh = viewH()
   /* the layout in review: three columns spread across the measure, or three or four set close */
   const lay = LAYOUTS[layout] ? layout : DEFAULT_LAYOUT
   const wide = avail >= 600
@@ -451,9 +458,9 @@ function relayout() {
 }
 let lastW = 0, lastH = 0
 function onSize() {
-  if (grid.clientWidth === lastW && innerHeight === lastH) return
+  if (grid.clientWidth === lastW && viewH() === lastH) return
   lastW = grid.clientWidth
-  lastH = innerHeight
+  lastH = viewH()
   cancelAnimationFrame(rq)
   rq = requestAnimationFrame(() => { settle(true); relayout() })
 }
@@ -461,7 +468,7 @@ new ResizeObserver(onSize).observe(wrap)
 addEventListener('resize', onSize)
 measure()
 lastW = grid.clientWidth
-lastH = innerHeight
+lastH = viewH()
 /* the first measure can come before the page has its final viewport (a phone's bars, the
    mark's band): take it again once everything has loaded */
 addEventListener('load', () => { lastW = -1; onSize() }, { once: true })

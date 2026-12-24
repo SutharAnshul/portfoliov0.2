@@ -4326,3 +4326,38 @@ html[data-story='on'] {
     display: none;
   }
 }
+
+/* ── Android ───────────────────────────────────────────────────────────
+   Chrome and Samsung Internet redraw every backdrop-filter in a stack each time
+   anything behind it moves, and four masked panes over a scrolling page is more
+   than most of those phones can do in a frame: the band flickers and the scroll
+   drops frames. One pane there does the work of four, over a little more wash.
+   html.android is set before first paint; nothing here reaches iOS. */
+html.android .site-veil > span:not(:nth-child(2)) {
+  display: none;
+}
+
+html.android .site-veil > span:nth-child(2) {
+  --b: 10px;
+}
+
+html.android .site-veil::after {
+  --veil-wash: 34%;
+  --veil-edge: 18%;
+}
+
+/* The grey box Android flashes over a whole tile when it is tapped. */
+html.android a,
+html.android button {
+  -webkit-tap-highlight-color: transparent;
+}
+
+html.android .iw-strip-fade > span:not(:nth-child(2)) {
+  display: none;
+}
+
+/* The tube before the shader is up. The displacement map is the slowest thing
+   on the page there, for a picture that is on screen for a moment. */
+html.android .crt-screen {
+  filter: none;
+}

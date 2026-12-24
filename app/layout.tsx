@@ -141,10 +141,13 @@ export default function RootLayout({
 
           This used to resolve the theme too. There is one palette now, so
           there is nothing to resolve and nothing to flash.
+
+          It also says when the reader is on Android, before anything paints.
+          What that turns down is under "Android" at the foot of globals.css.
         */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches){document.documentElement.classList.add('boot')}}catch(err){}})();`,
+            __html: `(function(){try{if(/Android/i.test(navigator.userAgent)){document.documentElement.classList.add('android')}if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches){document.documentElement.classList.add('boot')}}catch(err){}})();`,
           }}
         />
       </head>

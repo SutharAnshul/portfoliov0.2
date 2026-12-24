@@ -639,6 +639,7 @@ export function CrtScreen({
     let teardown: (() => void) | null = null
     let resume: (() => void) | null = null
     let pause: (() => void) | null = null
+    let seen = false
 
     /**
      * Deferred until the thing is on screen and has a size.
@@ -658,6 +659,18 @@ export function CrtScreen({
     }
 
     const init = (): (() => void) | null => {
+    /* Android hands out fewer live contexts than anyone else and takes them back
+       when the tab goes behind another app. A lost one leaves a blank canvas over
+       a picture that has been hidden, so the tube stands down to the picture, and
+       comes back if the browser gives the context back. */
+    const onLost = (e: Event) => {
+      e.preventDefault()
+      setOn(false)
+      teardown?.()
+      teardown = resume = pause = null
+      cv.addEventListener('webglcontextrestored', () => { if (seen) boot() }, { once: true })
+    }
+
     const gl = cv.getContext('webgl', {
       alpha: true,
       premultipliedAlpha: true,
@@ -665,7 +678,7 @@ export function CrtScreen({
       depth: false,
       powerPreference: 'low-power',
     })
-    if (!gl) return null
+    if (!gl || gl.isContextLost()) return null
 
     const vs = compile(gl, gl.VERTEX_SHADER, VERT)
     const fs = compile(gl, gl.FRAGMENT_SHADER, FRAG)
@@ -753,7 +766,9 @@ export function CrtScreen({
     gl.uniform2f(u.keyBand, keyBand[0], keyBand[1])
 
     let ready = false
+    let gone = false
     let frame = 0
+    cv.addEventListener('webglcontextlost', onLost)
     const t0 = performance.now()
     /* Minutes, not seconds, and drawn once per instance. Small enough to stay
        well inside float precision for as long as anyone will keep the page
@@ -805,6 +820,19 @@ export function CrtScreen({
     }
     gl.uniform1f(u.scan, -1)
 
+    /* The box in the screen's own pixels, after the browser has snapped it to
+       them. Rounding the CSS size can land a pixel out, which is a resample. */
+    let snapped: [number, number] | null = null
+    const exactBox = new ResizeObserver(([e]) => {
+      const d = e.devicePixelContentBoxSize?.[0]
+      if (d) snapped = [d.inlineSize, d.blockSize]
+    })
+    try {
+      exactBox.observe(cv, { box: 'device-pixel-content-box' })
+    } catch {
+      // Not in Safari, where the rounding above is already exact.
+    }
+
     const size = () => {
       /* Draw at twice the device, and let the browser take it back down.
          ──────────────────────────────────────────────────────────────────
@@ -826,9 +854,19 @@ export function CrtScreen({
          worst case costs exactly what it did before. The doubling is spent
          where the crunch is — a 1x display renders at 2, a 2x at 3 — and a 3x
          screen, where the grille is already finer than the eye, gets none. */
-      const dpr = Math.min((window.devicePixelRatio || 1) * 2, 3)
-      const w = Math.max(1, Math.round(box.clientWidth * dpr))
-      const h = Math.max(1, Math.round(box.clientHeight * dpr))
+      const native = window.devicePixelRatio || 1
+      /* Except on a dense screen that is not a whole 2 or 3, which is most
+         Android phones: 2.625, 2.8125, 3.5. Three canvas pixels into 2.625
+         screen ones beats against the grille and the scanlines, and the beat is
+         a coarse moving moire. There the canvas is drawn one to one. */
+      const exact = native > 2 && native !== 3
+      const dpr = exact ? native : Math.min(native * 2, 3)
+      let w = Math.max(1, Math.round(box.clientWidth * dpr))
+      let h = Math.max(1, Math.round(box.clientHeight * dpr))
+      // Only ever a correction of a pixel or so; anything further out is wrong.
+      if (exact && snapped && Math.abs(snapped[0] - w) <= 2 && Math.abs(snapped[1] - h) <= 2) {
+        ;[w, h] = snapped
+      }
       if (cv.width !== w || cv.height !== h) {
         cv.width = w
         cv.height = h
@@ -904,8 +942,17 @@ export function CrtScreen({
       gl.drawArrays(gl.TRIANGLES, 0, 3)
     }
 
+    /* Thirty a second on Android. Several of these run at once there on far less
+       GPU, and what a frame costs comes out of the scroll. The slack is so a 60
+       or 120Hz screen lands on every second or fourth frame, not every third. */
+    const gap = document.documentElement.classList.contains('android') ? 1000 / 30 - 4 : 0
+    let drawn = 0
+
     const loop = (now: number) => {
-      draw(now)
+      if (now - drawn >= gap) {
+        drawn = now
+        draw(now)
+      }
       frame = requestAnimationFrame(loop)
     }
 
@@ -922,6 +969,8 @@ export function CrtScreen({
     }
 
     const upload = (i: number, el: HTMLImageElement) => {
+      // A picture can finish decoding after its context has gone.
+      if (gone) return
       gl.activeTexture(gl.TEXTURE0)
       gl.bindTexture(gl.TEXTURE_2D, texes[i])
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, el)
@@ -962,7 +1011,13 @@ export function CrtScreen({
     pause = stop
 
     return () => {
+      gone = true
       stop()
+      exactBox.disconnect()
+      cv.removeEventListener('webglcontextlost', onLost)
+      // Already taken back: nothing to free, and asking to lose it again would
+      // be what stops the browser restoring it.
+      if (gl.isContextLost()) return
       texes.forEach((t) => gl.deleteTexture(t))
       if (osdTex) gl.deleteTexture(osdTex)
       osd?.dispose()
@@ -978,7 +1033,8 @@ export function CrtScreen({
     // Boots on the first sighting, and after that just starts and stops the
     // loop — a rolling hum bar off screen is work nobody is looking at.
     const io = new IntersectionObserver(([e]) => {
-      if (e.isIntersecting) {
+      seen = e.isIntersecting
+      if (seen) {
         boot()
         resume?.()
       } else {
