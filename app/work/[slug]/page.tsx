@@ -6,6 +6,7 @@ import { CornerMarks } from '@/components/CornerMarks'
 import { PixelIcon } from '@/components/PixelIcon'
 import { LivePrototype } from '@/components/LivePrototype'
 import { CaseIndex } from '@/components/CaseIndex'
+import { RecordLink } from '@/components/RecordLink'
 import { Lightbox } from '@/components/Lightbox'
 import { frameSize } from '@/lib/frame-size'
 import type { CaseStudySection } from '@/lib/types'
@@ -29,7 +30,7 @@ interface Props {
 }
 
 export async function generateStaticParams() {
-  return caseStudies.map((study) => ({ slug: study.slug }))
+  return caseStudies.filter((study) => !study.standalone).map((study) => ({ slug: study.slug }))
 }
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -86,7 +87,7 @@ function labelOf(alt: string, title: string) {
 export default async function CaseStudyPage({ params }: Props) {
   const { slug } = await params
   const caseStudy = getCaseStudyBySlug(slug)
-  if (!caseStudy) notFound()
+  if (!caseStudy || caseStudy.standalone) notFound()
 
   /* Position in the sequence a reader can actually walk. A hidden record is
      not in it — its URL still works, but it is nowhere in the running order,
@@ -163,27 +164,27 @@ export default async function CaseStudyPage({ params }: Props) {
             itself. */}
         {index >= 0 && (
         <nav className="case-nav t-meta" aria-label="Record">
-          <Link
-            href={prev ? `/work/${prev.slug}` : '#'}
-            aria-disabled={!prev}
-            tabIndex={prev ? undefined : -1}
-            className="case-nav-btn"
-            aria-label="Previous case study"
-          >
-            <PixelIcon name="prev" size={26} />
-          </Link>
+          {prev ? (
+            <RecordLink study={prev} className="case-nav-btn" aria-label="Previous case study">
+              <PixelIcon name="prev" size={26} />
+            </RecordLink>
+          ) : (
+            <Link href="#" aria-disabled tabIndex={-1} className="case-nav-btn" aria-label="Previous case study">
+              <PixelIcon name="prev" size={26} />
+            </Link>
+          )}
           <span className="case-nav-no">
             {pad(index + 1)} / {pad(shownCaseStudies.length)}
           </span>
-          <Link
-            href={next ? `/work/${next.slug}` : '#'}
-            aria-disabled={!next}
-            tabIndex={next ? undefined : -1}
-            className="case-nav-btn"
-            aria-label="Next case study"
-          >
-            <PixelIcon name="next" size={26} />
-          </Link>
+          {next ? (
+            <RecordLink study={next} className="case-nav-btn" aria-label="Next case study">
+              <PixelIcon name="next" size={26} />
+            </RecordLink>
+          ) : (
+            <Link href="#" aria-disabled tabIndex={-1} className="case-nav-btn" aria-label="Next case study">
+              <PixelIcon name="next" size={26} />
+            </Link>
+          )}
         </nav>
         )}
 
@@ -273,9 +274,9 @@ export default async function CaseStudyPage({ params }: Props) {
         <div className="work-head" style={{ paddingTop: 'var(--s3)', paddingBottom: 0 }}>
           <span className="t-label">End of record</span>
           {next ? (
-            <Link href={`/work/${next.slug}`} className="t-label">
+            <RecordLink study={next} className="t-label">
               Next — {next.title} →
-            </Link>
+            </RecordLink>
           ) : (
             <Link href="/#work" className="t-label">
               Back to work →

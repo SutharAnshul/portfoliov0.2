@@ -1,0 +1,381 @@
+/* BundleBox App: fifteen moments from the planner, as phone screens.
+   The cards are the BundleBox Website's windows (site.css, .rv-*): the same frame, bar, ring,
+   caption and entrance, cut to an iPhone's shape. Three columns (two on a phone), sized so two
+   rows stand in the viewport. A card opens into a screen two columns wide and two rows tall, with
+   its words in the column beside it; the others slide into the space it leaves.
+   Sizes come from show.js: --cols, --row, --gx, --gy, --pw (a card's width), --bar,
+   --gw (the column everything shares) and, on an open card, --ow (its width) and --span-r. */
+
+.sx {
+  --sx-dur: 720ms;
+  --sx-ink-2: color-mix(in srgb, var(--foreground) 64%, transparent);
+  --sx-ink-3: color-mix(in srgb, var(--foreground) 46%, transparent);
+  --bar: 28px;
+  --cap: 30px;
+  /* the whole column is the grid's width: head, grid and end share one left edge */
+  width: min(100%, var(--gw, 100%));
+  max-width: none !important;
+  margin-inline: auto;
+}
+
+/* the page's own sides, the same as its sibling's */
+.shell:has(.sx) > .site-page { padding-inline: clamp(16px, 3.4vw, 48px); }
+
+.rv-title span { color: var(--sx-ink-3); }
+
+/* ── the grid ─────────────────────────────────────────────────────────────── */
+.sx-wrap { position: relative; overflow-anchor: none; }
+.sx-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 3), var(--pw, 160px));
+  justify-content: space-between;
+  grid-auto-rows: var(--row, 360px);
+  grid-auto-flow: row dense;
+  gap: var(--gy, 40px) var(--gx, 32px);
+}
+
+.sx-tile {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+}
+
+/* a card: the window and its caption, as wide as a phone screen at this size */
+.sx-card {
+  position: relative;
+  width: var(--pw, 160px);
+  flex: none;
+}
+
+/* the whole card is one button, caption included */
+.sx-hit {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+
+.sx .rv-bar { height: var(--bar); padding: 0 10px; }
+.sx .rv-dots { left: 10px; gap: 5px; }
+.sx .rv-dots i { width: 7px; height: 7px; }
+/* a closed card is too narrow for an address: the bar keeps its dots, and the address comes in
+   with the open screen */
+.sx .rv-url { display: none; width: auto; padding: 3px 9px; font-size: 10.5px; }
+.sx-tile.is-open .rv-url { display: flex; margin: 0 0 0 auto; margin-right: auto; }
+
+.sx-view {
+  position: relative;
+  display: block;
+  aspect-ratio: 393 / 852;
+  overflow: hidden;
+  contain: paint;
+  background: color-mix(in srgb, var(--foreground) 5%, var(--background));
+}
+.sx-view img,
+.sx-view video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  /* the clip is the whole phone screen at the window's own shape: shown whole, never cropped */
+  object-fit: fill;
+  display: block;
+  -webkit-user-drag: none;
+}
+.sx-view video { opacity: 0; transition: opacity 240ms ease; }
+.sx-view[data-playing] video { opacity: 1; }
+
+.sx .rv-cap {
+  margin-top: 12px;
+  min-width: 0;
+  font-size: 10.5px;
+  line-height: 1.45;
+  letter-spacing: 0.12em;
+  width: calc(var(--pw) + min(var(--gx), 28px) * 0.8);
+  /* up to two lines: a card is narrow, and a name is worth reading whole */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.sx-cap-n { color: var(--sx-ink-3); margin-right: 0.6em; }
+
+/* hover, press and focus are the windows' own */
+@media (hover: hover) {
+  .sx-hit:hover .rv-frame {
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--foreground) 18%, transparent),
+      0 2px 6px rgb(0 0 0 / 0.06),
+      0 40px 80px -32px rgb(0 0 0 / 0.36);
+  }
+  .sx-hit:hover .rv-cap { color: var(--foreground); }
+}
+.sx-hit:active .rv-frame {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--foreground) 18%, transparent),
+    0 1px 2px rgb(0 0 0 / 0.06),
+    0 18px 40px -30px rgb(0 0 0 / 0.45);
+  transition-duration: 120ms;
+}
+.sx-hit:focus-visible .rv-cap { color: var(--foreground); }
+.sx-hit:focus-visible .rv-frame {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--foreground) 16%, transparent),
+    0 0 0 4px var(--background),
+    0 0 0 5px var(--foreground),
+    0 40px 80px -32px rgb(0 0 0 / 0.36);
+}
+
+/* ── entrance: the windows' rise and unmask, by column ───────────────────── */
+.sx-tile[data-enter='wait'] .rv-frame,
+.sx-tile[data-enter='wait'] .rv-cap { opacity: 0; }
+.sx-tile[data-enter='go'] .rv-frame { animation: rv-rise 1000ms var(--rv-ease) var(--rv-d, 0ms) backwards; }
+.sx-tile[data-enter='go'] .sx-view > * { animation: rv-unmask 900ms var(--rv-wipe) calc(var(--rv-d, 0ms) + 120ms) backwards; }
+.sx-tile[data-enter='go'] .rv-cap { animation: rv-in 700ms ease calc(var(--rv-d, 0ms) + 700ms) both; }
+
+/* ── open ─────────────────────────────────────────────────────────────────── */
+.sx-tile.is-open {
+  grid-column: 1 / -1;
+  grid-row: var(--r0) / span var(--span-r, 2);
+  display: grid;
+  grid-template-columns: var(--ow) minmax(0, 1fr);
+  column-gap: var(--og, 48px);
+  align-items: stretch;
+  z-index: 2;
+}
+.sx-tile.is-open[data-side='right'] { grid-template-columns: minmax(0, 1fr) var(--ow); }
+.sx-tile.is-open .sx-card { width: var(--ow); align-self: start; grid-row: 1; }
+.sx-tile.is-open[data-side='left'] .sx-card { grid-column: 1; }
+.sx-tile.is-open[data-side='right'] .sx-card { grid-column: 2; }
+.sx-tile.is-open .rv-cap { display: none; }
+.sx-tile.is-open .sx-hit { cursor: default; }
+.sx-tile.is-open .rv-frame,
+.sx-tile.is-open .sx-hit:hover .rv-frame,
+.sx-tile.is-open .sx-hit:active .rv-frame {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--foreground) 14%, transparent),
+    0 2px 6px rgb(0 0 0 / 0.05),
+    0 48px 96px -48px rgb(0 0 0 / 0.42);
+}
+
+.sx-open { display: none; }
+.sx-tile.is-open .sx-open { display: block; grid-row: 1; min-width: 0; align-self: start; height: var(--oh, auto); }
+.sx-tile.is-open[data-side='left'] .sx-open { grid-column: 2; }
+/* words too narrow for the column reach out past its edge */
+.sx-tile.is-open[data-side='left'] { margin-right: calc(-1 * var(--spill, 0px)); }
+.sx-tile.is-open[data-side='right'] { margin-left: calc(-1 * var(--spill, 0px)); }
+.sx-tile.is-open[data-side='right'] .sx-open { grid-column: 1; }
+.sx-tile.is-open[data-side='right'] .sx-info { text-align: right; align-items: flex-end; }
+.sx-tile.is-open[data-side='right'] .sx-text { display: flex; flex-direction: column; align-items: flex-end; }
+.sx-tile.is-open[data-side='right'] .sx-meta { flex-direction: row-reverse; width: 100%; }
+.sx-tile.is-open[data-side='right'] .sx-tags { justify-content: flex-end; }
+
+/* the words: where you are and the way out at the top, the story and the link at the bottom */
+.sx-info {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: calc(var(--bar) + 2px) 0 4px;
+}
+/* the way out leads in the column, though it comes after the words for the keyboard */
+.sx-info .sx-meta { order: -1; }
+/* the story sits level with the screen's lower half: near the picture, not on the floor */
+.sx-info .sx-text { margin-top: auto; margin-bottom: clamp(0px, 8vh, 96px); }
+.sx-meta { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sx-label {
+  margin: 0;
+  font-family: var(--family-ui);
+  font-size: 11px;
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
+  color: var(--sx-ink-3);
+}
+.sx-label b { font-weight: 400; color: var(--foreground); }
+.sx-steps { display: flex; gap: 6px; }
+.sx-name {
+  margin: 0;
+  font-family: var(--family-read);
+  font-size: clamp(22px, 1.8vw, 28px);
+  font-weight: 400;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+  color: var(--foreground);
+  text-wrap: balance;
+}
+.sx-name:focus { outline: none; }
+.sx-line {
+  margin: 12px 0 0;
+  font-family: var(--family-read);
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--sx-ink-2);
+  text-wrap: pretty;
+}
+.sx-tags { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 18px 0 0; }
+.sx-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 22px;
+  height: 40px;
+  padding: 0 18px 0 20px;
+  border-radius: 999px;
+  background: var(--foreground);
+  color: var(--background);
+  text-decoration: none;
+  font-family: var(--family-ui);
+  font-size: 11px;
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
+  white-space: nowrap;
+  outline: none;
+  transition: background-color 200ms ease, transform 300ms var(--rv-ease);
+}
+.sx-live i { font-style: normal; display: inline-block; transition: transform 420ms var(--rv-ease); }
+.sx-live:hover { background: color-mix(in srgb, var(--foreground) 86%, var(--rv-red)); }
+.sx-live:hover i { transform: translate(2px, -2px); }
+.sx-live:active { transform: scale(0.97); }
+.sx-live:focus-visible { box-shadow: 0 0 0 3px var(--background), 0 0 0 4px var(--foreground); }
+
+.sx-icon {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--foreground);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 16%, transparent);
+  cursor: pointer;
+  outline: none;
+  transition: background-color 200ms ease, box-shadow 200ms ease;
+}
+.sx-icon:hover { background: color-mix(in srgb, var(--foreground) 5%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 34%, transparent); }
+.sx-icon:focus-visible { box-shadow: inset 0 0 0 1px var(--foreground), 0 0 0 3px var(--background), 0 0 0 4px var(--foreground); }
+.sx-icon svg { width: 13px; height: 13px; }
+
+/* the words arrive once the screen has landed */
+.sx-tile.is-open .sx-info > * { animation: sx-rise 560ms var(--rv-ease) both; }
+.sx-tile.is-open .sx-info > :nth-child(2) { animation-delay: 70ms; }
+.sx-tile.is-open[data-animating] .sx-info > * { animation-play-state: paused; opacity: 0; }
+@keyframes sx-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+/* while one is open the rest step back; pointing at one brings it forward */
+.sx-grid.has-open .sx-tile:not(.is-open) { opacity: 0.4; filter: grayscale(0.85); transition: opacity 420ms ease, filter 420ms ease; }
+.sx-grid.has-open .sx-tile:not(.is-open):hover,
+.sx-grid.has-open .sx-tile:not(.is-open):focus-within { opacity: 1; filter: none; }
+
+/* the stand-in that does the growing: a window that animates its real box, so the bar keeps its
+   height and the screen inside it is never stretched */
+.sx-ghost {
+  position: absolute;
+  z-index: 5;
+  border-radius: 10px;
+  overflow: hidden;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--foreground) 5%, var(--background));
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--foreground) 14%, transparent),
+    0 2px 6px rgb(0 0 0 / 0.05),
+    0 48px 96px -48px rgb(0 0 0 / 0.42);
+  will-change: left, top, width, height;
+}
+.sx-ghost .rv-bar { position: absolute; inset: 0 0 auto 0; }
+.sx-ghost-pic { position: absolute; inset: var(--bar) 0 0 0; overflow: hidden; }
+.sx-ghost-pic img, .sx-ghost-pic canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; display: block; }
+
+/* ── a phone: two columns; an open screen stands over its words ──────────── */
+.sx-tile.is-open[data-side='stack'] {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  grid-template-rows: auto auto;
+  row-gap: 20px;
+}
+.sx-tile.is-open[data-side='stack'] .sx-card { grid-column: 1; justify-self: center; }
+.sx-tile.is-open[data-side='stack'] .sx-open { grid-column: 1; grid-row: 2; margin: 0; }
+.sx-tile.is-open[data-side='stack'] .sx-open { height: auto; }
+.sx-tile.is-open[data-side='stack'] .sx-info { height: auto; padding: 0 2px; gap: 14px; }
+.sx-tile.is-open[data-side='stack'] .sx-text { margin: 0; }
+.sx-tile.is-open[data-side='stack'] .sx-name { font-size: 22px; }
+.sx-tile.is-open[data-side='stack'] .sx-line { font-size: 14.5px; }
+
+@media (max-width: 767px) {
+  .sx .rv-head-row { flex-direction: column; gap: 6px; }
+  .sx .rv-hint { white-space: normal; }
+  .sx .rv-end { grid-template-columns: minmax(0, 1fr); }
+  .sx .rv-next { justify-self: start; align-items: flex-start; }
+  .sx .rv-cap { font-size: 10px; letter-spacing: 0.06em; }
+  .sx-grid { justify-content: center; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sx-tile .rv-frame, .sx-tile .sx-view > *, .sx-tile .rv-cap, .sx-tile.is-open .sx-info > * { animation: none !important; opacity: 1 !important; }
+  .sx-view video { transition: none; }
+}
+
+/* ── the layout menu: a review tool, pinned to the top corner ── */
+.sx-switch {
+  position: fixed;
+  top: calc(var(--mark-top) + 6px);
+  right: clamp(12px, 2vw, 28px);
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--background) 86%, transparent);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 12%, transparent), 0 10px 30px -18px rgb(0 0 0 / 0.35);
+  font-family: var(--family-ui);
+  font-size: 10.5px;
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
+}
+.sx-switch-k { display: inline-flex; align-items: center; height: 28px; padding: 0 8px 0 10px; color: color-mix(in srgb, var(--foreground) 46%, transparent); }
+.sx-switch button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: color-mix(in srgb, var(--foreground) 64%, transparent);
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  line-height: 28px;
+  cursor: pointer;
+  outline: none;
+  transition: background-color 200ms ease, color 200ms ease;
+}
+.sx-switch button:hover { color: var(--foreground); background: color-mix(in srgb, var(--foreground) 5%, transparent); }
+.sx-switch button[aria-pressed='true'] { background: var(--foreground); color: var(--background); }
+.sx-switch button:focus-visible { box-shadow: 0 0 0 2px var(--background), 0 0 0 3px var(--foreground); }
+.sx-switch-n { font-size: 12px; }
+/* a phone is always two columns: the menu has nothing to change there */
+/* where the corner would meet the name mark, the menu waits at the foot of the screen instead */
+@media (max-width: 960px) { .sx-switch { top: auto; bottom: 16px; right: 50%; transform: translateX(50%); } }
+@media (max-width: 680px) { .sx-switch { display: none; } }
+
+/* the head keeps its kicker on one line in a narrow column; the hint goes under it if it must */
+.sx .rv-head-row { flex-wrap: wrap; row-gap: 6px; }
+.sx .rv-kicker { white-space: nowrap; }

@@ -25,6 +25,12 @@ export interface CaseStudy {
    * work is off the shelf. Set it back to false to put the record back.
    */
   hidden?: boolean
+  /**
+   * A finished page of its own in public/work/<slug>, served by the rewrite in
+   * next.config.mjs. It is outside the app router, so it is linked to with a
+   * plain anchor — see RecordLink — and no route is built for it here.
+   */
+  standalone?: boolean
   thumbnail?: string
   year: number
   details: {

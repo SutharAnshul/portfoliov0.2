@@ -2,6 +2,34 @@ import { CaseStudy } from './types'
 
 export const caseStudies: CaseStudy[] = [
   {
+    slug: 'bundlebox-website',
+    title: 'BundleBox Website',
+    description:
+      'The BundleBox website: Residents, Marketplace, Movers Platform and AI Survey.',
+    category: 'Live Preview',
+    client: 'BundleBox',
+    featured: true,
+    standalone: true,
+    thumbnail: '/work/bundlebox-website/thumb.jpg',
+    year: 2026,
+    details: { challenge: '', solution: '', results: [] },
+    sections: [],
+  },
+  {
+    slug: 'bundlebox-consumer-app',
+    title: 'BundleBox Consumer App',
+    description:
+      'The BundleBox consumer app, in moments: the motion, scrolling and interface work behind it.',
+    category: 'Creative Direction',
+    client: 'BundleBox',
+    featured: true,
+    standalone: true,
+    thumbnail: '/work/bundlebox-consumer-app/thumb.jpg',
+    year: 2026,
+    details: { challenge: '', solution: '', results: [] },
+    sections: [],
+  },
+  {
     slug: 'incentiwise',
     title: 'Incentiwise',
     description:
