@@ -1,7 +1,7 @@
-import Link from 'next/link'
 import type { CaseStudy } from '@/lib/types'
 import { CrtScreen } from '@/components/CrtScreen'
 import { CornerMarks } from '@/components/CornerMarks'
+import { RecordLink } from '@/components/RecordLink'
 
 /**
  * One project on the index.
@@ -13,7 +13,7 @@ import { CornerMarks } from '@/components/CornerMarks'
  */
 export function WorkTile({ study }: { study: CaseStudy }) {
   return (
-    <Link href={`/work/${study.slug}`} className="work-tile group">
+    <RecordLink study={study} className="work-tile group">
       {/* The marks bracket the picture, not the picture plus its caption. The
           well clips its own overflow, so they sit on a wrapper outside it. */}
       {study.thumbnail && (
@@ -41,6 +41,6 @@ export function WorkTile({ study }: { study: CaseStudy }) {
         </div>
         <span className="t-meta">{study.year}</span>
       </div>
-    </Link>
+    </RecordLink>
   )
 }

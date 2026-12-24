@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import Link from 'next/link'
 import { shownCaseStudies } from '@/lib/case-studies'
+import { RecordLink } from '@/components/RecordLink'
 import { CaseIndex } from '@/components/CaseIndex'
 import { StoryBackground, type Theme } from '@/components/StoryBackground'
 import { StoryFit } from '@/components/StoryFit'
@@ -108,9 +109,9 @@ export default function IncentiwiseStory() {
         <div className="work-head" style={{ paddingTop: 'var(--s3)', paddingBottom: 0 }}>
           <span className="t-label">End of record</span>
           {next ? (
-            <Link href={`/work/${next.slug}`} className="t-label">
+            <RecordLink study={next} className="t-label">
               Next — {next.title} →
-            </Link>
+            </RecordLink>
           ) : (
             <Link href="/#work" className="t-label">
               Back to work →
